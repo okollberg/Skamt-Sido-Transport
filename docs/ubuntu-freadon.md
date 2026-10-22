@@ -120,3 +120,10 @@ aktivera adressen. Efter ändring till DHCP fick Ubuntu2
 192.168.50.100 och nätverksanslutningen fungerade igen.
 
 ![NetworkManagers logg visar IP-adresskonflikten](images/ubuntu2-ip-konflikt.jpg)
+
+### Kontroll av Apache-tjänsten
+
+Kommandot `systemctl status apache2 --no-pager` visade
+`active (running)`, vilket bekräftar att Apache kördes.
+
+![Apache-tjänsten körs i Ubuntu2](images/ubuntu2-apache-status.jpg)
