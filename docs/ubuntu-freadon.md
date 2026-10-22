@@ -74,3 +74,40 @@ Kontrollerat med `ip -br addr` och `ip route`.
 - Netplan har både den fasta adressen 192.168.50.3/24 och DHCP aktiverat.
 - Den andra adressen, 192.168.50.100, kommer sannolikt från DHCP.
 - DNS-servrar enligt nmcli: 1.1.1.1, 8.8.8.8, 9.9.9.9 och 149.112.112.112
+
+### Uppföljning – nätverk och webbserver
+
+Vid fortsatt felsökning rapporterade NetworkManager att den fasta
+IP-adressen 192.168.50.3 redan användes. Jag ändrade därför
+nätverksprofilen till automatisk IPv4-konfiguration med DHCP.
+
+Ubuntu2 fick adressen 192.168.50.100. Internetanslutningen testades
+med `ping -c 4 1.1.1.1`, vilket gav fyra svar och 0 % paketförlust.
+DNS kontrollerades med `getent hosts ubuntu.com` och fungerade.
+
+### Webbserver med Apache
+
+Syftet är att kunna visa företagets interna webbsida från Ubuntu2.
+
+Jag installerade Apache med `sudo apt install apache2`.
+Tjänsten kontrollerades med `systemctl status apache2 --no-pager`
+och visade `active (running)`.
+
+Jag skapade företagets webbsida i `/var/www/html/transport.html`
+med textredigeraren nano.
+
+Sidan öppnades och fungerade i Firefox inne i Ubuntu2 på båda adresserna:
+
+- http://127.0.0.1/transport.html
+- http://192.168.50.100/transport.html
+
+Testerna bekräftar att Apache levererar sidan lokalt i Ubuntu2.
+Åtkomst från en annan maskin har ännu inte testats.
+
+IP-adressen tilldelas för närvarande via DHCP och kan ändras.
+En fast serveradress behöver planeras och kontrolleras så att
+den inte krockar med andra enheter eller DHCP-tilldelningar.
+
+### Testbild – webbserver i Ubuntu2
+
+![Företagets webbsida visas via 192.168.50.100 i Ubuntu2](images/ubuntu2-webbserver-test.jpg)
