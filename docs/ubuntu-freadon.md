@@ -111,3 +111,12 @@ den inte krockar med andra enheter eller DHCP-tilldelningar.
 ### Testbild – webbserver i Ubuntu2
 
 ![Företagets webbsida visas via 192.168.50.100 i Ubuntu2](images/ubuntu2-webbserver-test.jpg)
+
+### Bevis – IP-adresskonflikt
+
+NetworkManagers logg från 22 oktober visar att 192.168.50.3
+redan användes av en annan enhet. Därför kunde Ubuntu2 inte
+aktivera adressen. Efter ändring till DHCP fick Ubuntu2
+192.168.50.100 och nätverksanslutningen fungerade igen.
+
+![NetworkManagers logg visar IP-adresskonflikten](images/ubuntu2-ip-konflikt.jpg)
