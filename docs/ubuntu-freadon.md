@@ -127,3 +127,21 @@ Kommandot `systemctl status apache2 --no-pager` visade
 `active (running)`, vilket bekräftar att Apache kördes.
 
 ![Apache-tjänsten körs i Ubuntu2](images/ubuntu2-apache-status.jpg)
+
+### Webbtest från Ubuntu-klient
+
+Ubuntu-klienten kunde först inte nå Ubuntu2.
+Klientens Adapter 1 använde Bridged Adapter, medan Ubuntu2
+använde NAT Network med namnet NatNetwork.
+
+Jag ändrade klientens Adapter 1 till samma NAT Network.
+Därefter gav pingtestet mot 192.168.50.100 fyra svar
+och 0 % paketförlust.
+
+I klientens Firefox öppnade jag:
+http://192.168.50.100/transport.html
+
+Företagets webbsida visades. Detta bekräftar att webbservern
+kunde nås från en annan virtuell maskin.
+
+![Företagets webbsida visas från Ubuntu-klienten](images/ubuntu-klient-webbtest.jpg)
