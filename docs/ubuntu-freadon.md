@@ -292,3 +292,49 @@ delning och nekas åtkomst till den andra avdelningens delning.
 ![Skrivtest för IT](images/ubuntu-klient-it-skrivtest.jpg)
 
 ![Nekad åtkomst mellan ledning och IT](images/ubuntu-klient-ledning-it-nekad-atkomst.jpg)
+
+## Serverhärdning – brandvägg med UFW
+
+Jag kontrollerade serverns lyssnande portar med sudo ss -tulnp.
+Apache använde TCP 80 och Samba TCP 139 och 445.
+Serverns IP-adress var 192.168.50.100/24.
+
+UFW var först inaktiv. Jag konfigurerade brandväggen för att
+neka inkommande trafik som standard och tillåta utgående trafik.
+HTTP och direkt SMB tilläts från labbnätet 192.168.50.0/24:
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 192.168.50.0/24 to any port 80 proto tcp
+sudo ufw allow from 192.168.50.0/24 to any port 445 proto tcp
+sudo ufw show added
+sudo ufw enable
+sudo ufw status verbose
+```
+
+Kontrollen visade Status: active. Brandväggen aktiverades
+även för automatisk start vid systemstart.
+
+![Aktiv brandvägg och regler](images/ubuntu2-ufw-status.jpg)
+
+### Verifiering efter aktivering
+
+Från Ubuntu-klienten testade jag SMB:
+
+```bash
+smbclient //192.168.50.100/it -U test_it -c 'ls'
+```
+
+Anslutningen lyckades och mappen it-klienttest visades.
+
+![SMB efter aktivering av UFW](images/ubuntu-klient-smb-efter-ufw.jpg)
+
+Jag laddade också om http://192.168.50.100 i klientens
+webbläsare. Apache2:s standardsida visades.
+
+![HTTP efter aktivering av UFW](images/ubuntu-klient-http-efter-ufw.jpg)
+
+Testerna visar att HTTP och SMB fungerar från labbnätet
+med brandväggen aktiv. Blockerad trafik har ännu inte
+verifierats med ett separat anslutningstest.
