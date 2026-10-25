@@ -253,5 +253,42 @@ tree connect failed: NT_STATUS_ACCESS_DENIED
 ![Nekad åtkomst till ekonomi](images/ubuntu-klient-samba-nekad-atkomst.jpg)
 
 Det bekräftar att test_logistik kan nå sin egen avdelningsmapp
-men nekas åtkomst till ekonomi. Ledning och IT är konfigurerade,
-men har ännu inte verifierats med egna testanvändare.
+men nekas åtkomst till ekonomi.
+
+### Kompletterande tester för ledning och IT
+
+Jag skapade test_ledning i gruppen ledning och test_it i gruppen it.
+Båda skapades utan hemmapp och med skalet /usr/sbin/nologin.
+Jag registrerade dem i Samba med:
+
+```bash
+sudo smbpasswd -a test_ledning
+sudo smbpasswd -a test_it
+```
+
+Från Ubuntu-klienten verifierade jag följande:
+
+| Användare | Delning | Test | Resultat |
+|---|---|---|---|
+| test_ledning | ledning | Lista innehåll och skapa ledning-klienttest | Lyckades |
+| test_it | it | Lista innehåll och skapa it-klienttest | Lyckades |
+| test_it | ledning | Lista innehåll | NT_STATUS_ACCESS_DENIED |
+| test_ledning | it | Lista innehåll | NT_STATUS_ACCESS_DENIED |
+
+Skrivtesterna genomfördes med:
+
+```bash
+smbclient //192.168.50.100/ledning -U test_ledning -c 'mkdir ledning-klienttest; ls'
+smbclient //192.168.50.100/it -U test_it -c 'mkdir it-klienttest; ls'
+```
+
+Testerna bekräftar att båda användarna kan skapa mappar i sin egen
+delning och nekas åtkomst till den andra avdelningens delning.
+
+### Bildbevis för ledning och IT
+
+![Skrivtest för ledning](images/ubuntu-klient-ledning-skrivtest.jpg)
+
+![Skrivtest för IT](images/ubuntu-klient-it-skrivtest.jpg)
+
+![Nekad åtkomst mellan ledning och IT](images/ubuntu-klient-ledning-it-nekad-atkomst.jpg)
