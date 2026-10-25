@@ -338,3 +338,31 @@ webbläsare. Apache2:s standardsida visades.
 Testerna visar att HTTP och SMB fungerar från labbnätet
 med brandväggen aktiv. Blockerad trafik har ännu inte
 verifierats med ett separat anslutningstest.
+
+## Serverhärdning – stänga av utskriftstjänster
+
+Servern används för webb och fildelning och behöver inga utskriftstjänster. Därför stängde jag av CUPS och dess automatiska start för att minska antalet onödiga tjänster.
+
+### Genomförande
+
+```bash
+sudo systemctl disable --now cups-browsed.service cups.service cups.socket cups.path
+```
+
+### Kontroll
+
+```bash
+systemctl is-active cups.service cups-browsed.service cups.socket cups.path
+systemctl is-enabled cups.service cups-browsed.service cups.socket cups.path
+systemctl is-active apache2 smbd
+sudo ss -ltnp 'sport = :631'
+```
+
+Resultat:
+- Alla fyra CUPS-enheter visade `inactive` och `disabled`.
+- Apache och Samba visade `active`.
+- Ingen tjänst lyssnade på TCP-port 631.
+
+![CUPS stoppat och automatisk start avstängd](images/ubuntu2-cups-avstangt.jpg)
+
+![Ingen lyssnande tjänst på TCP-port 631](images/ubuntu2-port631-stangd.jpg)
