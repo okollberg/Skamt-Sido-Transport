@@ -145,3 +145,113 @@ Företagets webbsida visades. Detta bekräftar att webbservern
 kunde nås från en annan virtuell maskin.
 
 ![Företagets webbsida visas från Ubuntu-klienten](images/ubuntu-klient-webbtest.jpg)
+
+## Samba – fildelning och avdelningsbehörigheter
+
+### Installation och struktur
+
+Jag installerade Samba på Ubuntu2, som har IP-adressen
+192.168.50.100. Servern används även som webbserver.
+
+```bash
+sudo apt update
+sudo apt install samba
+```
+
+Jag skapade följande mappar och motsvarande Linux-grupper:
+
+| Mapp | Grupp |
+|---|---|
+| /srv/samba/ledning | ledning |
+| /srv/samba/ekonomi | ekonomi |
+| /srv/samba/it | it |
+| /srv/samba/logistik | logistik |
+
+Mapparna ägs av root och respektive avdelningsgrupp.
+Jag använde behörigheten 2770: ägaren och gruppen har full
+åtkomst till mappen, medan övriga saknar åtkomst.
+Setgid gör att nya filer och undermappar ärver mappens grupp.
+
+### Användare och Samba-inställningar
+
+Jag skapade två testanvändare:
+
+- test_ekonomi tillhör gruppen ekonomi.
+- test_logistik tillhör gruppen logistik.
+
+Användarna skapades utan hemmapp och med inloggningsskalet
+/usr/sbin/nologin. Jag registrerade dem även i Samba med
+smbpasswd. Lösenorden dokumenteras inte i Git.
+
+Jag lade till fyra delningar i /etc/samba/smb.conf.
+Varje delning begränsas till motsvarande avdelningsgrupp.
+Exempel för ekonomi:
+
+```ini
+[ekonomi]
+   path = /srv/samba/ekonomi
+   valid users = @ekonomi
+   read only = no
+   guest ok = no
+   create mask = 0660
+   directory mask = 2770
+```
+
+Jag kontrollerade inställningsfilen med testparm -s.
+Resultatet var Loaded services file OK.
+
+### Felsökning
+
+Testparm varnade först för att serverns NetBIOS-namn var för
+långt. Jag lade till netbios name = SIDOSRV01 under [global].
+Vid nästa kontroll var namnvarningen borta.
+
+Vid omstart visades en varning om att systemd behövde läsa
+in tjänstedefinitionen igen. Jag körde:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart smbd
+systemctl is-active smbd
+```
+
+Tjänsten visade active.
+
+Ett anslutningsförsök med smbclient gav
+NT_STATUS_CONNECTION_DISCONNECTED. Jag kontrollerade tjänsten
+och journalctl-loggen. Orsaken kunde inte fastställas från
+utdata, men ett senare försök med samma kommando lyckades.
+
+### Verifiering från Ubuntu-klienten
+
+Jag anslöt med appen Filer via SMB och testade följande:
+
+| Användare | Test | Resultat |
+|---|---|---|
+| test_ekonomi | Skapa mappen klienttest i ekonomi | Lyckades |
+| test_logistik | Skapa logistik-klienttest i logistik | Lyckades |
+
+![Skrivtest i ekonomi](images/ubuntu-klient-samba-skrivtest.jpg)
+
+![Skrivtest i logistik](images/ubuntu-klient-logistik-skrivtest.jpg)
+
+Jag installerade också smbclient på klienten och kontrollerade
+åtkomsten med samma användare mot två olika delningar:
+
+```bash
+smbclient //192.168.50.100/logistik -U test_logistik -c 'ls'
+smbclient //192.168.50.100/ekonomi -U test_logistik -c 'ls'
+```
+
+Logistikmappen kunde listas och logistik-klienttest visades.
+För ekonomimappen blev resultatet:
+
+```text
+tree connect failed: NT_STATUS_ACCESS_DENIED
+```
+
+![Nekad åtkomst till ekonomi](images/ubuntu-klient-samba-nekad-atkomst.jpg)
+
+Det bekräftar att test_logistik kan nå sin egen avdelningsmapp
+men nekas åtkomst till ekonomi. Ledning och IT är konfigurerade,
+men har ännu inte verifierats med egna testanvändare.
