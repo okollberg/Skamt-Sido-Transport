@@ -1,0 +1,147 @@
+# Ubuntu2 – VM-inställningar och snapshot
+
+## Ubuntu2 – Freadons virtuella maskin
+
+### VM-inställningar
+
+| Inställning | Värde |
+|---|---|
+| Virtualiseringsprogram | VirtualBox |
+| Maskinens namn | Ubuntu2 |
+| Installerad Ubuntu-version | Ubuntu 26.04.1 LTS (Resolute Raccoon) |
+| RAM | 4096 MB |
+| Processorkärnor | 2 |
+| Virtuell disk | 40 GB |
+| Nätverksläge | NAT Network |
+| Nätverksnamn | NatNetwork |
+
+### Genomfört arbete
+
+Jag förberedde Ubuntu2 i VirtualBox med 4096 MB RAM, två processorkärnor och en virtuell disk på 40 GB. Maskinen anslöts till NAT-nätverket NatNetwork.
+
+Jag tog en snapshot den 13 oktober 2026 för att kunna återgå till det sparade tillståndet inför fortsatt arbete.
+
+Den 14 oktober kontrollerade jag Ubuntu versionen, diskens partitioner, IP adresser, gateway och DNS inställningar med terminalkommandon. Ping till gateway lyckades med 0 % paketförlust och namnuppslagning för ubuntu.com fungerade. Jag upptäckte även att både en fast IPv4 adress och DHCP var aktiverade och dokumenterade detta för fortsatt kontroll.
+
+### Snapshot
+
+- Snapshotens namn: Ubuntu2 manuall installation klar och uppdaterad
+- Datum och tid: 2026-10-13 kl. 22:12
+- Sparat tillstånd: Enligt snapshotens namn var Ubuntu installerat och uppdaterat. Snapshoten togs som en återgångspunkt inför fortsatt arbete.
+- Återställningstest: Ännu inte dokumenterat.
+
+### Kontroller
+
+Tester genomförda 2026-10-14:
+
+- `ping -c 4 192.168.50.1`: Fyra paket skickades och fyra
+  svar mottogs. 0 % paketförlust. Kontakt med gateway fungerade.
+- `getent hosts ubuntu.com`: Returnerade IPv6-adresser.
+  Namnuppslagning fungerade.
+
+### Återstående arbete
+
+- Kontrollera om Ubuntu ska använda enbart fast IP-adress eller DHCP.
+- Verifiera var den andra IP-adressen och de extra DNS-servrarna kommer från.
+- Ersätta den föråldrade inställningen gateway4 med en standardrutt och testa efter ändringen.
+- Genomföra och dokumentera ett återställningstest av snapshoten.
+- Lägga till skärmbilder som visar inställningar och testresultat.
+
+### Disk och partitioner
+
+Kontrollerat med: `lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS`
+
+| Partition | Storlek enligt lsblk | Filsystem | Monteringspunkt |
+|---|---|---|---|
+| sda1 | 1G | vfat | /boot/efi |
+| sda2 | 954M | ext4 | /boot |
+| sda3 | 9.3G | ext4 | /var |
+| sda4 | 1.9G | ext4 | /tmp |
+| sda5 | 26.8G | ext4 | / |
+
+EFI-partitionen används vid uppstart. /boot innehåller uppstartsfiler,
+/var används bland annat för loggar och /tmp för tillfälliga filer.
+/ är systemets rotfilsystem.
+### Nätverksinställningar
+
+Kontrollerat med `ip -br addr` och `ip route`.
+
+- Nätverkskort: enp0s3
+- Status: UP
+- IPv4-adresser: 192.168.50.3/24 och 192.168.50.100/24
+- Gateway: 192.168.50.1
+- Två IPv4-adresser upptäcktes: 192.168.50.3 och 192.168.50.100.
+- Netplan har både den fasta adressen 192.168.50.3/24 och DHCP aktiverat.
+- Den andra adressen, 192.168.50.100, kommer sannolikt från DHCP.
+- DNS-servrar enligt nmcli: 1.1.1.1, 8.8.8.8, 9.9.9.9 och 149.112.112.112
+
+### Uppföljning – nätverk och webbserver
+
+Vid fortsatt felsökning rapporterade NetworkManager att den fasta
+IP-adressen 192.168.50.3 redan användes. Jag ändrade därför
+nätverksprofilen till automatisk IPv4-konfiguration med DHCP.
+
+Ubuntu2 fick adressen 192.168.50.100. Internetanslutningen testades
+med `ping -c 4 1.1.1.1`, vilket gav fyra svar och 0 % paketförlust.
+DNS kontrollerades med `getent hosts ubuntu.com` och fungerade.
+
+### Webbserver med Apache
+
+Syftet är att kunna visa företagets interna webbsida från Ubuntu2.
+
+Jag installerade Apache med `sudo apt install apache2`.
+Tjänsten kontrollerades med `systemctl status apache2 --no-pager`
+och visade `active (running)`.
+
+Jag skapade företagets webbsida i `/var/www/html/transport.html`
+med textredigeraren nano.
+
+Sidan öppnades och fungerade i Firefox inne i Ubuntu2 på båda adresserna:
+
+- http://127.0.0.1/transport.html
+- http://192.168.50.100/transport.html
+
+Testerna bekräftar att Apache levererar sidan lokalt i Ubuntu2.
+Åtkomst från en annan maskin har ännu inte testats.
+
+IP-adressen tilldelas för närvarande via DHCP och kan ändras.
+En fast serveradress behöver planeras och kontrolleras så att
+den inte krockar med andra enheter eller DHCP-tilldelningar.
+
+### Testbild – webbserver i Ubuntu2
+
+![Företagets webbsida visas via 192.168.50.100 i Ubuntu2](images/ubuntu2-webbserver-test.jpg)
+
+### Bevis – IP-adresskonflikt
+
+NetworkManagers logg från 22 oktober visar att 192.168.50.3
+redan användes av en annan enhet. Därför kunde Ubuntu2 inte
+aktivera adressen. Efter ändring till DHCP fick Ubuntu2
+192.168.50.100 och nätverksanslutningen fungerade igen.
+
+![NetworkManagers logg visar IP-adresskonflikten](images/ubuntu2-ip-konflikt.jpg)
+
+### Kontroll av Apache-tjänsten
+
+Kommandot `systemctl status apache2 --no-pager` visade
+`active (running)`, vilket bekräftar att Apache kördes.
+
+![Apache-tjänsten körs i Ubuntu2](images/ubuntu2-apache-status.jpg)
+
+### Webbtest från Ubuntu-klient
+
+Ubuntu-klienten kunde först inte nå Ubuntu2.
+Klientens Adapter 1 använde Bridged Adapter, medan Ubuntu2
+använde NAT Network med namnet NatNetwork.
+
+Jag ändrade klientens Adapter 1 till samma NAT Network.
+Därefter gav pingtestet mot 192.168.50.100 fyra svar
+och 0 % paketförlust.
+
+I klientens Firefox öppnade jag:
+http://192.168.50.100/transport.html
+
+Företagets webbsida visades. Detta bekräftar att webbservern
+kunde nås från en annan virtuell maskin.
+
+![Företagets webbsida visas från Ubuntu-klienten](images/ubuntu-klient-webbtest.jpg)
