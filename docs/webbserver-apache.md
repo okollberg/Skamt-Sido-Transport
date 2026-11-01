@@ -54,4 +54,4 @@ Resultat: sidan visas, så webbservern fungerar i nätverket.
 |---|---|---|
 | Windows nådde inte servern | Servern låg på ett NAT-nätverk (`192.168.50.0/24`) som Windows inte kommer åt | Nätverkskortet ändrades till **Bryggat nätkort**. Servern fick `192.168.0.173` på samma nät som Windows. |
 | `ssh` hängde sig | Kommandot kördes i Windows PowerShell ISE, som inte klarar lösenordsinloggning | Kördes i en vanlig terminal (VS Code). Vägen testades med `Test-NetConnection 192.168.0.173 -Port 22`. |
-| Å, ä och ö visades fel | Sidan saknade teckenkodning | `<meta charset="UTF-8">` lades till. |
+
