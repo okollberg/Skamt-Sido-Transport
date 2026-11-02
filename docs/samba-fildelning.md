@@ -80,6 +80,7 @@ sudo systemctl restart smbd
 |---|---|---|
 | `ekonomichef` skapar mapp i Ekonomi | Lyckas | Lyckades, mappen syns i listan |
 | `lagerchef` skapar mapp i Ekonomi | Nekas | `NT_STATUS_ACCESS_DENIED` |
+| Windows: `ekonomichef` öppnar `\\192.168.0.173\Ekonomi` | Lyckas | Lyckades, mappen syns i Utforskaren |
 
 ```bash
 smbclient //localhost/Ekonomi -U lagerchef -c "mkdir test-lager"
@@ -87,6 +88,8 @@ smbclient //localhost/Ekonomi -U ekonomichef -c "ls"
 ```
 
 ![Lagerchef nekas, ekonomichef lyckas](images/samba-ekonomichef-ok.png)
+
+![Samba-mappen öppnad från Windows](images/samba-windows-ekonomi.png)
 
 ## Felsökning
 
