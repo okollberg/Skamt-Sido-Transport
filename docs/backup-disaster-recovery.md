@@ -31,6 +31,6 @@ Resultat: webbsidan "Skämt & Sido Transport AB" fanns igen.
 ## Om servern går sönder
 
 1. Installera ny server och programmen: `sudo apt install -y samba acl apache2`
-2. Skapa grupper och användare som i `samba-fildelning.md`.
+2. Skapa användare och grupper igen på den nya servern.
 3. Packa ut backupen: `sudo tar -xzf backup-DATUM.tar.gz -C /`
 4. Starta om tjänsterna: `sudo systemctl restart smbd apache2`
