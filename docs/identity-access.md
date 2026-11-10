@@ -21,20 +21,27 @@ Active Directory-domänen har skapats med följande domännamn:
 
 För att strukturera användarkonton och säkerhetsgrupper har en organisatorisk struktur skapats i Active Directory.
 
-Under`skamtosido` finns följande OU:
+Under `Skamtosido` finns följande OU:
 
 | OU | Syfte |
 |---|---|
 | `_Groups` | Central placering av avdelningarnas säkerhetsgrupper |
+| `Users` | Samlad OU för företagets användarkonton |
+| `Workstations` | Placering av företagets klientdatorer |
+
+Under OU `Users` finns följande avdelningsspecifika OU:
+
+| OU | Syfte |
+|---|---|
 | `Ekonomi` | Användarkonton tillhörande ekonomiavdelningen |
 | `IT` | Användarkonton tillhörande IT-avdelningen |
 | `Lager` | Användarkonton tillhörande lageravdelningen |
 | `Ledning` | Användarkonton tillhörande företagsledningen |
 | `Transport` | Användarkonton tillhörande transportavdelningen |
 
-![OU-struktur](/docs/images/ad-ou-structure.png)  
+![OU-struktur](/docs/images/ad-ou-structure.png)
 
-![GG-groups](/docs/images/ad-gg_groups.png) 
+![GG-groups](/docs/images/ad-gg_groups.png)
 
 OU-strukturen är upplagd för en tydlig organisering och förenkling av framtida administration av användare och grupper.
 
@@ -44,11 +51,11 @@ Följande användarkonton har skapats och placerats i respektive avdelnings OU.
 
 | Användare | Avdelning | OU |
 |---|---|---|
-| Claes Claesson | Ekonomi | `Ekonomi` |
-| Anders Andersson | IT | `IT` |
-| Erik Eriksson | Lager | `Lager` |
-| Bertil Bertilsson | Ledning | `Ledning` |
-| David Davidsson | Transport | `Transport` |
+| Claes Claesson | Ekonomi | `Users\Ekonomi` |
+| Anders Andersson | IT | `Users\IT` |
+| Erik Eriksson | Lager | `Users\Lager` |
+| Bertil Bertilsson | Ledning | `Users\Ledning` |
+| David Davidsson | Transport | `Users\Transport` |
 
 Användarkontona hanteras centralt genom Active Directory. Placeringen i respektive OU följer användarens organisatoriska avdelning.
 
@@ -66,27 +73,29 @@ Samtliga grupper är placerade i OU `_Groups`.
 | `GG_Ledning` | Ledning | Bertil Bertilsson |
 | `GG_Transport` | Transport | David Davidsson |
 
-
 Användarna har tilldelats medlemskap i respektive avdelningsspecifik säkerhetsgrupp utifrån sin organisatoriska tillhörighet.
 
 Genom att samla användarna i grupper blir det enklare att hantera behörigheter och göra ändringar när någon börjar, slutar eller byter avdelning.
 
-## 5. Konfigueration och implementation  
+## 5. Konfiguration och implementation
 
-### 5.1 Skapa OU-struktur  
+### 5.1 Skapa OU-struktur
 
 OU-strukturen skapades i Active Directory Users and Computers.
 
 1. Högerklicka på domänen `skamtosido.local`.
 2. Välj New > Organizational Unit.
-3. Skapa OU `skamtosido`.
+3. Skapa OU `Skamtosido`.
 4. Skapa följande underliggande OU:
    - `_Groups`
+   - `Users`
+   - `Workstations`
+5. Under OU `Users` skapas följande avdelningsspecifika OU:
    - `Ekonomi`
    - `IT`
    - `Lager`
    - `Ledning`
-   - `Transport`  
+   - `Transport`
 
 ### 5.2 Skapa säkerhetsgrupper
 
@@ -97,16 +106,16 @@ Säkerhetsgrupperna skapades under OU `_Groups`.
 3. Ange gruppnamn, exempelvis `GG_Ekonomi`.
 4. Välj Group scope: Global.
 5. Välj Group type: Security.
-6. Upprepa för övriga avdelningar.  
+6. Upprepa för övriga avdelningar.
 
 ### 5.3 Skapa användarkonton
 
-Användarkontona skapades i respektive avdelnings OU.
+Användarkontona skapades i respektive avdelnings OU under `Users`.
 
-1. Högerklicka på aktuell OU.
+1. Högerklicka på aktuell avdelnings OU.
 2. Välj New > User.
 3. Ange användarens namn och inloggningsuppgifter.
-4. Ange ett lösenord och konfigurera önskade kontoinställningar  
+4. Ange ett lösenord och konfigurera önskade kontoinställningar.
 
 ### 5.4 Tilldela gruppmedlemskap
 
@@ -117,32 +126,77 @@ Användarna tilldelades sina respektive avdelningsgrupper.
 3. Klicka på Add.
 4. Lägg till aktuell GG-grupp.
 
+## 6. Group Policy (GPO)
 
-## 6. Behörighetsmodell
+### 6.1 Drive Mapping  
 
-Den implementerade gruppstrukturen är utformad för att stödja principen om minsta privilegium (*Least Privilege*).
+Skapade och delade mappar för de olika avdelningarna.
 
-Genom att organisera användare i avdelningsspecifika grupper kan framtida resursbehörigheter tilldelas grupper istället för enskilda användarkonton.
+1. Skapade avdelningsmappar på ad servern.
+2. Högerklickade på respektive mapp och öppnade Properties → Sharing → Advanced Sharing.
+3. Aktiverade Share this folder och angav avdelningens namn som Share name.
+4. Under Permissions tilldelades respektive avdelningsgrupp Change och Read samt Administrators Full Control.
+5. Under Security konfigurerades NTFS-behörigheter. Avdelningsgruppen fick Modify och Administrators samt SYSTEM behöll Full Control.
+6. Stängde av arv av behörigheter.
 
-Detta ger en mer centraliserad och administrativt hanterbar behörighetsmodell.
+![Fildelning](/docs/images/Fildelningmapp.png)  
+![Fildelning2](/docs/images/Fildelningsmapp2.png)  
 
-### 6.1 Status för resursbehörigheter
+8. Öppnade Group Policy Management och skapade en ny GPO under Group Policy Objects för respektive avdelning tex "GPO_Ledning_Drivemapping"
+9. Högerklickade på avdelningens OU under Users och valde Link an Existing GPO.
+10. Öppnade GPO:n och gick till User Configuration → Preferences → Windows Settings → Drive Maps.
+11. Högerklickade och valde New → Mapped Drive.
+12. Angav Action `Update`, nätverkssökvägen till avdelningens delade mapp tex \\srv-dc01\Ledning samt önskad enhetsbokstav.
+13. Aktiverade Reconnect.
+14. Under Common aktiverades Item-Level Targeting och respektive avdelnings säkerhetsgrupp valdes.
+15. Upprepade konfigurationen för respektive avdelning med rätt share, enhetsbokstav och säkerhetsgrupp.  
 
-Vid dokumentationstillfället har användarkonton, OU-struktur och säkerhetsgrupper etablerats i Active Directory.
+![gpooversikt](/docs/images/GPOoversikt.png)
 
-Koppling mellan säkerhetsgrupper och fildelningsresurser har ännu inte implementerats. Tilldelning och verifiering av resursbehörigheter kommer att dokumenteras i samband med implementationen av företagets fildelningslösning.
+### 6.2 Password Policy  
 
-## 7. Verifiering
+Vi valde att lägga en generell Password Policy som gäller för hela domänen samt en FGPP med lite högre säkerhetskrav för IT-avdelningen och dess administratörer.
 
-Följande har verifierats i Active Directory Users and Computers:
+#### Domain Password Policy
 
-- Domänen `skamtosido.local` är skapad.
-- OU-strukturen är skapad enligt företagets avdelningsindelning.
-- Avdelningsspecifika globala säkerhetsgrupper är skapade.
-- Användarkonton är skapade och placerade i respektive avdelnings OU.
-- Användarna är medlemmar i sina respektive avdelningsgrupper.
+1. Öppnade Group Policy Management och redigerade Default Domain Policy.
+2. Gick till Computer Configuration → Policies → Windows Settings → Security Settings → Account Policies → Password Policy.
+3. Konfigurerade lösenordsinställningar, bland annat minimum password length, password complexity och maximum password age.
 
-Återstår
+Den generella policyn konfigurerades med följande inställningar:
 
--Koppla fildelning och fildelningsbehörigheter  
--Komplettera gruppstruktur
+| Inställning | Värde |
+|---|---|
+| Minimum password length | 14 tecken |
+| Password complexity | Enabled |
+| Enforce password history | 24 lösenord |
+| Minimum password age | 1 dag |
+| Maximum password age | 0 dagar (obegränsad) |
+| Reversible encryption | Disabled |
+| Account lockout threshold | 10 försök |
+| Account lockout duration | 15 minuter |
+| Reset account lockout counter | 15 minuter |
+
+#### Fine-Grained Password Policy (IT)
+
+5. Öppnade Active Directory Administrative Center och gick till System → Password Settings Container.
+6. Skapade en ny Password Settings Policy.
+7. Konfigurerade lösenordsinställningarna och angav maximum password age till 60 dagar.
+8. Under Directly Applies lades säkerhetsgruppen `GG_IT`.  
+
+Den FGPP konfigurerades med följande inställningar:
+
+| Inställning | Värde |
+|---|---|
+| Precedence | 1 |
+| Minimum password length | 20 tecken |
+| Enforce password history | 24 lösenord |
+| Password complexity | Enabled |
+| Reversible encryption | Disabled |
+| Minimum password age | 1 dag |
+| Maximum password age | 90 dagar |
+| Account lockout threshold | 5 försök |
+| Reset failed logon attempts | 15 minuter |
+| Account lockout duration | 15 minuter |
+| Directly Applies To | GG_IT |  
+
