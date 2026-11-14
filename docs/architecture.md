@@ -207,3 +207,33 @@ Testsidan för Skämt & Sido Transport AB visades. Det bekräftade att
 webbservern på Ubuntu2 levererade sidan via HTTP.
 
 ![Webbservertest på Ubuntu2](images/ubuntu2-webbserver-test.jpg)
+
+## Backup och återställning
+
+På `SRV-DC01` schemalade jag Windows Server Backup att säkerhetskopiera
+`C:\BackupTest` varje dag kl. 23.30 till Samba-delningen
+`\\192.168.50.100\backups` på Ubuntu2.
+
+![Backupschemat har skapats](images/windows-server-backupschema-skapat.jpg)
+
+### Rutin för kontroll och återställning
+
+1. Kontrollera under **Local Backup** att **Last Backup** visar
+   **Successful**. Kontrollera vid behov i loggen att den aktuella
+   filen ingår i kopian.
+2. Välj **Recover…**, välj rätt backupdatum och välj **Files and folders**.
+3. Markera filen och återställ den till en separat mapp, exempelvis
+   `C:\RestoreTest`, så att originalfilen finns kvar.
+4. Öppna den återställda filen och kontrollera innehållet.
+
+![Återställningsguiden visar Completed](images/windows-server-aterstallning-lyckades.jpg)
+
+![Den återställda filen öpnnad i Anteckningar](images/windows-server-aterstalld-transport-fil.jpg)
+
+### Resultat från labbtestet
+
+Backupen den 13 november 2026 lyckades. Jag återställde testfilen
+`transport.txt` till `C:\RestoreTest` och kontrollerade att den
+innehöll texten ”Testfil för återställning”.
+
+![Lyckad backup och logg som visar att transport.txt kopierades](images/windows-server-backup-logg.jpg)
