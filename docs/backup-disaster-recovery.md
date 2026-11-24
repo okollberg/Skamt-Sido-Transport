@@ -105,7 +105,7 @@ Resultat: *The component ntds was successfully recovered.* Mappen innehåller `n
 
 **Ubuntu går sönder:** `sudo apt install -y samba acl apache2`, skapa användare och grupper igen, `sudo tar -xzf backup-DATUM.tar.gz -C /` och `sudo systemctl restart smbd apache2`.
 
-
+## Status
 
 Version 1.0, 2026-11-11, aktiv driftrutin.
 
