@@ -1,4 +1,4 @@
-# Backup, återställning och härdning
+# Backup och återställning
 
 Skämt & Sido Transport AB – driftdokumentation.
 
@@ -78,7 +78,7 @@ sudo crontab -e
 |---|---|
 | `wbadmin get versions -backupTarget:E:` | Två versioner, båda kan återställa System State: 2026-11-10 21:33 (manuell) och 2026-11-11 02:19 (startad av schemat, servertid) |
 | `robocopy` till Ubuntu | 20 filer, 12,489 GB, 0 failed |
-| `schtasks /query /tn SkamtSidoBackup /v /fo list` | Last Result 0 (även efter härdningen) |
+| `schtasks /query /tn SkamtSidoBackup /v /fo list` | Last Result 0 |
 | Raderad webbsida återställd från Ubuntu-backupen | Fungerade |
 
 ![Backupkopia på Ubuntu](images/backup-ubuntu-kopia.png)
@@ -105,36 +105,8 @@ Resultat: *The component ntds was successfully recovered.* Mappen innehåller `n
 
 **Ubuntu går sönder:** `sudo apt install -y samba acl apache2`, skapa användare och grupper igen, `sudo tar -xzf backup-DATUM.tar.gz -C /` och `sudo systemctl restart smbd apache2`.
 
-## 6. Härdning av Ubuntu (CIS Benchmark)
 
-Mål: strikt åtkomstkontroll, säkra standardinställningar, brandvägg, inga onödiga tjänster och inga onödiga öppna portar. Vi mätte med verktyget Lynis, som granskar servern mot vanliga säkerhetsrekommendationer, och valde de förslag som passar en filserver.
-
-| CIS-område | Åtgärd | Varför |
-|---|---|---|
-| Tjänster | Stängde av `avahi-daemon` och `cups` | Tjänster som en server inte behöver (portarna 5353 och 631) |
-| Brandvägg | Tog bort gammal regel för 192.168.0.172 och port 443 | Hörde till det tidigare nätverket, Apache lyssnar bara på 80 |
-| Öppna portar | `smb ports = 445` i `smb.conf` | Stänger den gamla porten 139 |
-| Åtkomstkontroll (SSH) | `PermitRootLogin No`, `MaxAuthTries 3`, `X11Forwarding no` i `/etc/ssh/sshd_config.d/00-hardening.conf` | Ingen root-inloggning, färre försök, ingen onödig funktion |
-| Åtkomstkontroll (inloggningsförsök) | `fail2ban` med SSH-skydd (`jail sshd`) | Spärrar adresser som gissar lösenord |
-| Nätverk | Förbjöd protokollen `dccp`, `sctp`, `rds` och `tipc` i `/etc/modprobe.d/hardening-net.conf` | Onödiga protokoll som servern inte använder, mindre yta att attackera |
-
-Lynis föreslog också sådant vi medvetet valde bort, till exempel lösenord i GRUB och separata partitioner för `/home` och `/var`, eftersom de kräver större ingrepp som inte hör till en filserver i labbmiljön.
-
-**Mätning med Lynis** (`sudo lynis audit system --quick`, värdet läses med `sudo grep hardening_index /var/log/lynis-report.dat`):
-
-| Tillfälle | Hardening index |
-|---|---|
-| Efter portar, brandvägg och SSH (före fail2ban och protokollen) | 64 av 100 |
-| Efter fail2ban och förbjudna protokoll | 66 av 100 |
-
-**Öppna portar före:** 22, 80, 139, 445, 5353 och 631. **Efter:** 22 (SSH), 80 (webb) och 445 (Samba, bara från 192.168.50.10). Portarna 53 och 323 lyssnar bara lokalt.
-
-Verifiering: `sudo ss -tulpn`, `sudo ufw status numbered`, `sudo sshd -T | grep -E "permitrootlogin|maxauthtries|x11forwarding"` och `sudo fail2ban-client status sshd`. Backupjobbet kördes igen efter härdningen och gav Last Result 0.
-
-**Nätverk under arbetet.** Under härdningen svarade inte DHCP-tjänsten i LabbNet, och Ubuntu förlorade sin IPv4-adress. Vi löste det genom att sätta en fast adress (`192.168.50.3/24`, gateway `192.168.50.1`) på kopplingen `netplan-enp0s3` med `nmcli`. En server ska ändå ha fast adress, och Windows når den på samma adress som förut.
-
-## Status
 
 Version 1.0, 2026-11-11, aktiv driftrutin.
 
-Schemat i Windows Server Backup har körts av sig självt en gång (version 2026-11-11 02:19 servertid). Återstår: att se schemat köra en hel natt med servern påslagen, och att verifiera cron-jobbet på Ubuntu. Full återställning av System State (DSRM) har inte testats, bara återställning av AD-databasen till en testmapp. Härdningen är gjord i urval med hjälp av Lynis och är inte en fullständig CIS-granskning. Servern går i en annan tidszon än Sverige, så klockslagen är servertid.
+Schemat i Windows Server Backup har körts av sig självt en gång (version 2026-11-11 02:19 servertid). Återstår: att se schemat köra en hel natt med servern påslagen, och att verifiera cron-jobbet på Ubuntu. Full återställning av System State (DSRM) har inte testats, bara återställning av AD-databasen till en testmapp. 
