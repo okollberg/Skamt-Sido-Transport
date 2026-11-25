@@ -1,14 +1,14 @@
 # Fildelning och behörigheter (Samba) – Skämt & Sido Transport AB
 
-**Syfte:** Dela mappar på Linuxservern så att varje användare bara kommer åt det som behövs för jobbet (Least Privilege).
+**Syfte:** Dela mappar på Linuxservern så att varje användare bara kommer åt det som behövs för jobbet (Least Privilege, kursmål 8).
 
 | | |
 |---|---|
-| Server | Ubuntu 26.04.1 LTS (VirtualBox), `192.168.0.173` |
+| Server | Ubuntu 26.04.1 LTS (VirtualBox), `192.168.50.3` (LabbNet) |
 | Tjänst | Samba (SMB), delning av `/srv/samba` |
 | Princip | Användare i grupper, grupper får rättigheter. Aldrig enskilda personer. |
 
-## Behörighetsmodell
+## 1. Behörighetsmodell
 
 | Mapp | Får skriva | Får bara läsa | Ingen åtkomst |
 |---|---|---|---|
@@ -19,7 +19,18 @@
 | Transport | transport | ledning | alla andra |
 | Gemensam | anstallda | – | – |
 
-## Steg 1: Grupper, användare och mappar
+**Grupper och medlemmar**
+
+| Grupp | Medlemmar |
+|---|---|
+| ekonomi | ekonomichef, ekonomiassistent |
+| ledning | ekonomichef, vd, itchef, lagerchef, transportchef |
+| lager | lagerchef |
+| it | itchef, itsupport |
+
+Cheferna är med i `ledning`. De kan därför läsa andra avdelningars mappar men bara skriva i sin egen.
+
+## 2. Grupper, användare och mappar
 
 ```bash
 sudo groupadd ekonomi
@@ -41,9 +52,9 @@ sudo setfacl -d -m g:ledning:rx /srv/samba/Ekonomi
 
 `2770` ger ägare och grupp full åtkomst, andra ingen åtkomst, och nya filer ärver mappens grupp. Övriga användare och mappar skapas på samma sätt.
 
-## Steg 2: Samba-inställningar
+## 3. Samba-inställningar
 
-Filen `/etc/samba/smb.conf` (mappen Ekonomi som exempel, övriga följer samma mönster):
+Filen `/etc/samba/smb.conf`. Mappen Ekonomi som exempel (alla mappar följer samma mönster):
 
 ```ini
 [global]
@@ -52,6 +63,7 @@ Filen `/etc/samba/smb.conf` (mappen Ekonomi som exempel, övriga följer samma m
    security = user
    map to guest = never
    server min protocol = SMB2
+   smb ports = 445
 
 [Ekonomi]
    path = /srv/samba/Ekonomi
@@ -66,36 +78,53 @@ Filen `/etc/samba/smb.conf` (mappen Ekonomi som exempel, övriga följer samma m
 - `valid users`: vilka grupper som får ansluta.
 - `read list` / `write list`: vem som får läsa respektive skriva.
 - `map to guest = never`: ingen anonym åtkomst.
+- `smb ports = 445`: bara port 445 används (port 139 är stängd, se `backup-disaster-recovery.md`).
 
-Varje användare får ett Samba-lösenord med `sudo smbpasswd -a <användare>`. Kontrollera sedan inställningarna och starta om tjänsten:
+Varje användare får ett Samba-lösenord med `sudo smbpasswd -a <användare>`. Kontrollera sedan inställningarna och starta om:
 
 ```bash
 testparm -s
 sudo systemctl restart smbd
 ```
 
-## Steg 3: Tester
+Delningarna listas med `smbclient -L localhost -N`: Ledning, Ekonomi, IT, Lager, Transport, Gemensam och Backup (backupmappen beskrivs i `backup-disaster-recovery.md`).
+
+## 4. Tester (2026-11-18)
 
 | Test | Förväntat | Resultat |
 |---|---|---|
-| `ekonomichef` skapar mapp i Ekonomi | Lyckas | Lyckades, mappen syns i listan |
-| `lagerchef` skapar mapp i Ekonomi | Nekas | `NT_STATUS_ACCESS_DENIED` |
-| Windows: `ekonomichef` öppnar `\\192.168.0.173\Ekonomi` | Lyckas | Lyckades, mappen syns i Utforskaren |
+| `ekonomichef` listar Ekonomi | Lyckas | Lyckades, mappen syns |
+| `lagerchef` skapar mapp i Ekonomi | Nekas (läsrätt via ledning) | `NT_STATUS_ACCESS_DENIED` |
+| `lagerchef` skapar mapp i Lager | Lyckas | Lyckades |
+| `ekonomiassistent` öppnar Lager | Nekas helt | `tree connect failed: NT_STATUS_ACCESS_DENIED` |
+| `itchef` skapar mapp i IT | Lyckas | Lyckades |
+| `ekonomichef` skapar mapp i Gemensam | Lyckas | Lyckades |
 
 ```bash
-smbclient //localhost/Ekonomi -U lagerchef -c "mkdir test-lager"
 smbclient //localhost/Ekonomi -U ekonomichef -c "ls"
+smbclient //localhost/Ekonomi -U lagerchef -c "mkdir test-lager"
+smbclient //localhost/Lager -U ekonomiassistent -c "ls"
 ```
 
-![Lagerchef nekas, ekonomichef lyckas](images/samba-ekonomichef-ok.png)
+![Ekonomichef kommer in](images/samba-ekonomichef-ok.png)
 
-![Samba-mappen öppnad från Windows](images/samba-windows-ekonomi.png)
+![Lagerchef nekas](images/samba-lagerchef-nekad.png)
 
-## Felsökning
+![Flera mappar testade](images/samba-flera-mappar.png)
+
+**Testade mappar:** Ekonomi, Lager, IT och Gemensam. Transport har samma regler men är inte testad separat, och Ledning är inte testad.
+
+## 5. Felsökning
 
 | Problem | Orsak | Åtgärd |
 |---|---|---|
 | Samba varnade för för långt namn | Serverns hostname (`isman-VirtualBox`) är 16 tecken, max är 15 | `netbios name = SKAMTSIDO` i `[global]` |
 | `NT_STATUS_LOGON_FAILURE` | Stavfel i användarnamnet (`ekonomuchef`) | Rätt namn skrevs (`ekonomichef`) |
+| `NT_STATUS_OBJECT_NAME_COLLISION` | Mappen fanns redan | Ingen åtgärd, testet hade redan lyckats |
+| Klienterna nådde inte servern | Nätverket ändrades från 192.168.0.0/24 till LabbNet (192.168.50.0/24) | Använde `192.168.50.3` |
 
-`ACCESS_DENIED` betyder att inloggningen fungerade men mappen är inte tillåten. `LOGON_FAILURE` betyder att själva inloggningen misslyckades.
+`ACCESS_DENIED` betyder att inloggningen fungerade men mappen eller åtgärden är inte tillåten. `LOGON_FAILURE` betyder att själva inloggningen misslyckades.
+
+## 6. Begränsningar
+
+- Sambas användare är lokala på Ubuntu och hanteras skilt från katalogtjänsten.
