@@ -61,7 +61,72 @@ Uppdateringen innebar att datorns säkerhetskontext används vid hämtning av an
 
 När `Authenticated Users` togs bort utan att ersättande läsbehörighet gavs till datorobjekten kunde GPO:n inte hämtas som förväntat.
 
-Vi löste problemet genom att behålla `Authenticated Users` och använda Item-Level Targeting för att begränsa vilka användare som fick respektive nätverksenhet.  
+Vi löste problemet genom att behålla `Authenticated Users` och använda Item-Level Targeting för att begränsa vilka användare som fick respektive nätverksenhet.
+
+---
+## 1. Användningsfall / Syfte
+
+AI användes som tekniskt stöd vid planering och felsökning av backup och återställning samt Samba-fildelning i vår Windows Server- och Ubuntu-miljö.
+
+Ett konkret användningsområde var backup av Windows Server (System State) med kopiering till Ubuntu via Samba.
+
+AI användes bland annat för att:
+
+- Ta fram förslag på backuplösning och schemaläggning.
+- Utforma behörigheter för Samba-mapparna.
+- Felsöka felmeddelanden från Windows och Ubuntu.
+- Strukturera dokumentationen och stödja arbetet i Git.
+
+## 2. Verktyg & Modell
+
+- Claude (Anthropic), modell Claude Sonnet 5.5.
+
+## 3. Prompt / Metod
+
+Alla prompter sparades inte, men AI:n användes för att få förslag och förklaringar kring backup och Samba, och för att analysera felmeddelanden.
+
+AI:n fick information om miljön: Windows Server 2025, Ubuntu, nätet 192.168.50.0/24 samt användare och grupper. Vid fel klistrades felmeddelandet och kommandoutskriften in. Varje förslag testades i miljön innan nästa steg.
+
+Exempel på prompter (språkligt rättade):
+
+1. "Vore intressant att testa med en ny tom server och återställa den från en System State-backup. Kan vi testa hela servern?"
+2. "Hur testar jag om Samba-fildelningen finns kvar?"
+3. "Börja om hela Samba-testet på Windows, jag vill ha bilder som bevis."
+
+De flesta uppgifter krävde flera iterationer.
+
+## 4. Data som matats in
+
+Underlaget bestod av:
+
+- Delar av `smb.conf`.
+- Kommandoutskrifter och skärmdumpar från terminalen.
+- Uppgiftstexten och egen dokumentation.
+
+Inga lösenord matades in i chatten. Ingen känslig personinformation behövde användas. Informationen avsåg en fiktiv företagsmiljö och labbkonfigurationer.
+
+## 5. Resultat & Värde
+
+AI bidrog med vägledning och förslag på hur backup och Samba kunde konfigureras och felsökas.
+
+AI bidrog framför allt med:
+
+- Snabbare felsökning genom konkreta förslag.
+- Tydligare och mer strukturerad dokumentation.
+- Förståelse för konfigurationen, till exempel varför `2770` används i Samba-mapparna.
+
+Tidsbesparingen uppskattas till ungefär 8 timmar. Det är en uppskattning och inte en mätning.
+
+## 6. Begränsningar & Lärdomar
+
+Ett tydligt exempel på AI:ns begränsningar uppstod vid kontrollen av användaren `lagerchef`. AI:n angav att användaren inte var medlem i någon grupp. Det var felaktigt. Kontroll med `getent group` visade att användaren är medlem i gruppen `ledning` och har läsrättighet. Dokumentationen korrigerades efter kontrollen.
+
+Ytterligare exempel:
+
+- AI:n tolkade backupversionerna felaktigt (UTC mot servertid). Detta kontrollerades mot `wbadmin get versions`.
+- Ett kommando utan angiven sökväg (`du -sh`) gav 198 MB i stället för 13 GB.
+
+AI:ns svar granskades kritiskt och varje förslag kontrollerades i miljön. Endast det som verifierats dokumenterades som testat. Det som inte testats, till exempel full återställning med DSRM, anges som "inte testat".
   
   ---  
 
