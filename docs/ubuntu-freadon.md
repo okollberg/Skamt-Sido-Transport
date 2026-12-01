@@ -145,3 +145,224 @@ Företagets webbsida visades. Detta bekräftar att webbservern
 kunde nås från en annan virtuell maskin.
 
 ![Företagets webbsida visas från Ubuntu-klienten](images/ubuntu-klient-webbtest.jpg)
+
+## Samba – fildelning och avdelningsbehörigheter
+
+### Installation och struktur
+
+Jag installerade Samba på Ubuntu2, som har IP-adressen
+192.168.50.100. Servern används även som webbserver.
+
+```bash
+sudo apt update
+sudo apt install samba
+```
+
+Jag skapade följande mappar och motsvarande Linux-grupper:
+
+| Mapp | Grupp |
+|---|---|
+| /srv/samba/ledning | ledning |
+| /srv/samba/ekonomi | ekonomi |
+| /srv/samba/it | it |
+| /srv/samba/logistik | logistik |
+
+Mapparna ägs av root och respektive avdelningsgrupp.
+Jag använde behörigheten 2770: ägaren och gruppen har full
+åtkomst till mappen, medan övriga saknar åtkomst.
+Setgid gör att nya filer och undermappar ärver mappens grupp.
+
+### Användare och Samba-inställningar
+
+Jag skapade två testanvändare:
+
+- test_ekonomi tillhör gruppen ekonomi.
+- test_logistik tillhör gruppen logistik.
+
+Användarna skapades utan hemmapp och med inloggningsskalet
+/usr/sbin/nologin. Jag registrerade dem även i Samba med
+smbpasswd. Lösenorden dokumenteras inte i Git.
+
+Jag lade till fyra delningar i /etc/samba/smb.conf.
+Varje delning begränsas till motsvarande avdelningsgrupp.
+Exempel för ekonomi:
+
+```ini
+[ekonomi]
+   path = /srv/samba/ekonomi
+   valid users = @ekonomi
+   read only = no
+   guest ok = no
+   create mask = 0660
+   directory mask = 2770
+```
+
+Jag kontrollerade inställningsfilen med testparm -s.
+Resultatet var Loaded services file OK.
+
+### Felsökning
+
+Testparm varnade först för att serverns NetBIOS-namn var för
+långt. Jag lade till netbios name = SIDOSRV01 under [global].
+Vid nästa kontroll var namnvarningen borta.
+
+Vid omstart visades en varning om att systemd behövde läsa
+in tjänstedefinitionen igen. Jag körde:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart smbd
+systemctl is-active smbd
+```
+
+Tjänsten visade active.
+
+Ett anslutningsförsök med smbclient gav
+NT_STATUS_CONNECTION_DISCONNECTED. Jag kontrollerade tjänsten
+och journalctl-loggen. Orsaken kunde inte fastställas från
+utdata, men ett senare försök med samma kommando lyckades.
+
+### Verifiering från Ubuntu-klienten
+
+Jag anslöt med appen Filer via SMB och testade följande:
+
+| Användare | Test | Resultat |
+|---|---|---|
+| test_ekonomi | Skapa mappen klienttest i ekonomi | Lyckades |
+| test_logistik | Skapa logistik-klienttest i logistik | Lyckades |
+
+![Skrivtest i ekonomi](images/ubuntu-klient-samba-skrivtest.jpg)
+
+![Skrivtest i logistik](images/ubuntu-klient-logistik-skrivtest.jpg)
+
+Jag installerade också smbclient på klienten och kontrollerade
+åtkomsten med samma användare mot två olika delningar:
+
+```bash
+smbclient //192.168.50.100/logistik -U test_logistik -c 'ls'
+smbclient //192.168.50.100/ekonomi -U test_logistik -c 'ls'
+```
+
+Logistikmappen kunde listas och logistik-klienttest visades.
+För ekonomimappen blev resultatet:
+
+```text
+tree connect failed: NT_STATUS_ACCESS_DENIED
+```
+
+![Nekad åtkomst till ekonomi](images/ubuntu-klient-samba-nekad-atkomst.jpg)
+
+Det bekräftar att test_logistik kan nå sin egen avdelningsmapp
+men nekas åtkomst till ekonomi.
+
+### Kompletterande tester för ledning och IT
+
+Jag skapade test_ledning i gruppen ledning och test_it i gruppen it.
+Båda skapades utan hemmapp och med skalet /usr/sbin/nologin.
+Jag registrerade dem i Samba med:
+
+```bash
+sudo smbpasswd -a test_ledning
+sudo smbpasswd -a test_it
+```
+
+Från Ubuntu-klienten verifierade jag följande:
+
+| Användare | Delning | Test | Resultat |
+|---|---|---|---|
+| test_ledning | ledning | Lista innehåll och skapa ledning-klienttest | Lyckades |
+| test_it | it | Lista innehåll och skapa it-klienttest | Lyckades |
+| test_it | ledning | Lista innehåll | NT_STATUS_ACCESS_DENIED |
+| test_ledning | it | Lista innehåll | NT_STATUS_ACCESS_DENIED |
+
+Skrivtesterna genomfördes med:
+
+```bash
+smbclient //192.168.50.100/ledning -U test_ledning -c 'mkdir ledning-klienttest; ls'
+smbclient //192.168.50.100/it -U test_it -c 'mkdir it-klienttest; ls'
+```
+
+Testerna bekräftar att båda användarna kan skapa mappar i sin egen
+delning och nekas åtkomst till den andra avdelningens delning.
+
+### Bildbevis för ledning och IT
+
+![Skrivtest för ledning](images/ubuntu-klient-ledning-skrivtest.jpg)
+
+![Skrivtest för IT](images/ubuntu-klient-it-skrivtest.jpg)
+
+![Nekad åtkomst mellan ledning och IT](images/ubuntu-klient-ledning-it-nekad-atkomst.jpg)
+
+## Serverhärdning – brandvägg med UFW
+
+Jag kontrollerade serverns lyssnande portar med sudo ss -tulnp.
+Apache använde TCP 80 och Samba TCP 139 och 445.
+Serverns IP-adress var 192.168.50.100/24.
+
+UFW var först inaktiv. Jag konfigurerade brandväggen för att
+neka inkommande trafik som standard och tillåta utgående trafik.
+HTTP och direkt SMB tilläts från labbnätet 192.168.50.0/24:
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 192.168.50.0/24 to any port 80 proto tcp
+sudo ufw allow from 192.168.50.0/24 to any port 445 proto tcp
+sudo ufw show added
+sudo ufw enable
+sudo ufw status verbose
+```
+
+Kontrollen visade Status: active. Brandväggen aktiverades
+även för automatisk start vid systemstart.
+
+![Aktiv brandvägg och regler](images/ubuntu2-ufw-status.jpg)
+
+### Verifiering efter aktivering
+
+Från Ubuntu-klienten testade jag SMB:
+
+```bash
+smbclient //192.168.50.100/it -U test_it -c 'ls'
+```
+
+Anslutningen lyckades och mappen it-klienttest visades.
+
+![SMB efter aktivering av UFW](images/ubuntu-klient-smb-efter-ufw.jpg)
+
+Jag laddade också om http://192.168.50.100 i klientens
+webbläsare. Apache2:s standardsida visades.
+
+![HTTP efter aktivering av UFW](images/ubuntu-klient-http-efter-ufw.jpg)
+
+Testerna visar att HTTP och SMB fungerar från labbnätet
+med brandväggen aktiv. Blockerad trafik har ännu inte
+verifierats med ett separat anslutningstest.
+
+## Serverhärdning – stänga av utskriftstjänster
+
+Servern används för webb och fildelning och behöver inga utskriftstjänster. Därför stängde jag av CUPS och dess automatiska start för att minska antalet onödiga tjänster.
+
+### Genomförande
+
+```bash
+sudo systemctl disable --now cups-browsed.service cups.service cups.socket cups.path
+```
+
+### Kontroll
+
+```bash
+systemctl is-active cups.service cups-browsed.service cups.socket cups.path
+systemctl is-enabled cups.service cups-browsed.service cups.socket cups.path
+systemctl is-active apache2 smbd
+sudo ss -ltnp 'sport = :631'
+```
+
+Resultat:
+- Alla fyra CUPS-enheter visade `inactive` och `disabled`.
+- Apache och Samba visade `active`.
+- Ingen tjänst lyssnade på TCP-port 631.
+
+![CUPS stoppat och automatisk start avstängd](images/ubuntu2-cups-avstangt.jpg)
+
+![Ingen lyssnande tjänst på TCP-port 631](images/ubuntu2-port631-stangd.jpg)
