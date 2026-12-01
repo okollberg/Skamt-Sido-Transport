@@ -102,7 +102,7 @@ Sidan öppnades och fungerade i Firefox inne i Ubuntu2 på båda adresserna:
 - http://192.168.50.100/transport.html
 
 Testerna bekräftar att Apache levererar sidan lokalt i Ubuntu2.
-Åtkomst från en annan maskin har ännu inte testats.
+Åtkomst från en annan virtuell maskin verifierades senare i avsnittet [Webbtest från Ubuntu-klient](#webbtest-från-ubuntu-klient).
 
 IP-adressen tilldelas för närvarande via DHCP och kan ändras.
 En fast serveradress behöver planeras och kontrolleras så att
