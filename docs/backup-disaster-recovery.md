@@ -32,9 +32,9 @@ Windows Server Backup kan inte skriva direkt till en Samba-delning (felet *"not 
 wbadmin start systemstatebackup -backupTarget:E: -quiet
 ```
 
-Schemat skapades i Windows Server Backup (Backup Schedule): System state, varje dag kl. 02:00, mål `E:`.
+Schemat skapades i Windows Server Backup (Backup Schedule): System state, varje dag kl. 02:00, mål `E:`. `Get-WBPolicy` visar det: `SystemState : True` och `BMR : False`, alltså System State utan fullständig avbild av servern (bare metal recovery).
 
-![Schema i Windows Server Backup](images/backup-schema-wbs.png)
+![Schemat visat med Get-WBPolicy: 02:00, mål E:, System State på](images/backup-schema-wbs.png)
 
 **Kopiering till Ubuntu.** Skriptet `C:\Scripts\backup.cmd` innehåller:
 
@@ -62,7 +62,7 @@ schtasks /create /tn SkamtSidoBackup /tr C:\Scripts\backup.cmd /sc daily /st 03:
 
 ## 3. Backup av Ubuntu
 
-Backupen testades för hand 2026-12-02 med kommandot nedan. Arkivet `backup-2026-12-02.tar.gz` innehåller `smb.conf`, `passdb.tdb`, alla mappar under `/srv/samba` och webbsidan. Schemaläggningen med cron är **inte inlagd än** (`sudo crontab -l` visar *no crontab for root*), så raderna längst ner är planen och inte aktiv drift.
+Backupen testades för hand första gången 2026-11-03 (bilden nedan) och på nytt 2026-12-02 med kommandot nedan. Det nya arkivet `backup-2026-12-02.tar.gz` innehåller `smb.conf`, `passdb.tdb`, alla mappar under `/srv/samba` och webbsidan. Schemaläggningen med cron är **inte inlagd än** (`sudo crontab -l` visar *no crontab for root*), så raderna längst ner är planen och inte aktiv drift.
 
 ```bash
 sudo mkdir -p /backup && sudo chmod 700 /backup
@@ -74,7 +74,7 @@ sudo crontab -e
 30 2 * * * find /backup -name "backup-*.tar.gz" -mtime +7 -delete
 ```
 
-![Backup skapad](images/backup-skapad.png)
+![Första testet av Ubuntu-backupen, 2026-11-03](images/backup-skapad.png)
 
 ## 4. Verifiering
 
@@ -84,7 +84,7 @@ sudo crontab -e
 | `schtasks /run /tn SkamtSidoBackup` | Kopian lades på Ubuntu i mappen `Backup 2026-12-02 043059`, cirka 12,6 GB ny data. Den gamla kopian från 2026-11-11 ersattes |
 | `schtasks /query /tn SkamtSidoBackup /v /fo list` | Last Result 3 (robocopy: filer kopierades och gamla togs bort. Under 8 betyder lyckat) |
 | `sudo tar -czf /backup/backup-$(date +%F).tar.gz ...` på Ubuntu (för hand) | Arkivet `backup-2026-12-02.tar.gz` skapades (3,0 KB). `tar -tzf` visade att det innehåller `smb.conf`, `passdb.tdb`, `/srv/samba` och `/var/www/html` |
-| Raderad webbsida återställd från Ubuntu-backupen | Fungerade |
+| Raderad webbsida återställd från Ubuntu-backupen | Fungerade (testad med arkivet från 2026-11-03) |
 
 ![Backupkopia på Ubuntu](images/backup-ubuntu-kopia.png)
 
@@ -100,7 +100,7 @@ dir "C:\RestoreTest\Active Directory\ntds"
 
 Resultat: *The component ntds was successfully recovered.* Mappen innehåller `ntds.dit`.
 
-Testet gjordes på backupen från 2026-11-11. Den versionen finns inte kvar efter att `E:` rensades, men samma kommando fungerar på den nya versionen genom att byta `-version` till den som `wbadmin get versions` visar.
+Testet gjordes på backupen som togs 2026-11-10 kl. 21:33 (servertid). Den har versionsnumret `11/11/2026-05:33`, eftersom versionsnumret är 8 timmar före servertiden. Den versionen finns inte kvar efter att `E:` rensades, men samma kommando fungerar på den nya versionen genom att byta `-version` till den som `wbadmin get versions` visar.
 
 ![Active Directory återställd](images/backup-ad-aterstalld.png)
 
